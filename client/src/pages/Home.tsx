@@ -7,6 +7,8 @@ import kacoVector from "../images/kaco-vector.png";
 import SponsorCard from "../components/SponsorCard";
 import { useAuth } from "../auth/useAuth.ts";
 import { getSponsors } from "../api/sponsorsApi";
+import { getContent, updateContent } from "../api/contentApi";
+import { RECENT_EVENT_TITLES_CONTENT_ID } from "../constants/content";
 import { pickRandomSponsors, type Sponsor } from "../util/sponsors";
 
 const FEATURED_SPONSOR_COUNT = 8;
@@ -20,6 +22,30 @@ const EVENT_PAGE_KEYS = [
   "A Few Days Away",
   "Sunset and Chill",
 ];
+
+const DEFAULT_EVENT_TITLES: Record<string, string> = Object.fromEntries(
+  EVENT_PAGE_KEYS.map((pageKey) => [pageKey, pageKey])
+);
+
+const parseEventTitles = (content: string): Record<string, string> => {
+  try {
+    const parsed: unknown = JSON.parse(content);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return {};
+    }
+
+    const titles: Record<string, string> = {};
+    for (const pageKey of EVENT_PAGE_KEYS) {
+      const value = (parsed as Record<string, unknown>)[pageKey];
+      if (typeof value === "string" && value.trim()) {
+        titles[pageKey] = value;
+      }
+    }
+    return titles;
+  } catch {
+    return {};
+  }
+};
 
 // The hero wordmark scales with the viewport on small screens, then locks to the
 // fixed desktop sizes from lg up. Margins are pinned so the tight leading is what
@@ -36,6 +62,38 @@ const Home = () => {
   const { user, hasAccount, loading } = useAuth();
   const isSignedIn = !!user && hasAccount;
   const [featuredSponsors, setFeaturedSponsors] = useState<Sponsor[]>([]);
+  const [eventTitles, setEventTitles] =
+    useState<Record<string, string>>(DEFAULT_EVENT_TITLES);
+
+  useEffect(() => {
+    let active = true;
+
+    getContent(RECENT_EVENT_TITLES_CONTENT_ID)
+      .then((data) => {
+        if (!active) return;
+        const stored =
+          typeof data?.content === "string"
+            ? parseEventTitles(data.content)
+            : {};
+        setEventTitles({ ...DEFAULT_EVENT_TITLES, ...stored });
+      })
+      .catch(() => {
+        // Keep the default titles when no custom titles have been saved.
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleTitleSave = async (pageKey: string, title: string) => {
+    const nextTitles = { ...eventTitles, [pageKey]: title };
+    await updateContent(
+      RECENT_EVENT_TITLES_CONTENT_ID,
+      JSON.stringify(nextTitles)
+    );
+    setEventTitles(nextTitles);
+  };
 
   useEffect(() => {
     let active = true;
@@ -235,7 +293,11 @@ const Home = () => {
         </h2>
 
         <div className="mobile-shell relative lg:absolute lg:inset-0 lg:top-[4vh]">
-          <ImageSlider pageKeys={EVENT_PAGE_KEYS} />
+          <ImageSlider
+            pageKeys={EVENT_PAGE_KEYS}
+            titles={eventTitles}
+            onSaveTitle={handleTitleSave}
+          />
         </div>
 
         <div className="mobile-shell relative pt-10 text-center text-xl lg:hidden">

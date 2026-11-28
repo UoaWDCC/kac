@@ -127,7 +127,12 @@ export function ImageBlock({
         {editable && role === "admin" && (
           <button
             className="image-block__edit-btn"
-            onClick={() => setShowModal(true)}
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              setShowModal(true);
+            }}
+            onPointerDown={(event) => event.stopPropagation()}
             title="Edit image"
           >
             <Pencil size={17} />

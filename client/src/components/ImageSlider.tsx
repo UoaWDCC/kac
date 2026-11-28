@@ -1,13 +1,16 @@
 import { useEffect, useState } from "react";
 import { motion, type Variants } from "framer-motion";
 import { ImageBlock } from "./image_block/ImageBlock";
+import { EditableTitle } from "./EditableTitle";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 interface ImageSliderProps {
   pageKeys: string[];
+  titles?: Record<string, string>;
+  onSaveTitle?: (pageKey: string, title: string) => Promise<void>;
 }
 
-const ImageSlider = ({ pageKeys }: ImageSliderProps) => {
+const ImageSlider = ({ pageKeys, titles, onSaveTitle }: ImageSliderProps) => {
   const [positionIndexes, setPositionIndexes] = useState<number[]>(
     pageKeys.map((_, i) => i)
   );
@@ -72,6 +75,8 @@ const ImageSlider = ({ pageKeys }: ImageSliderProps) => {
     <>
       <div className="flex items-center flex-col justify-center aspect-[10/7] h-auto w-full lg:aspect-auto lg:h-full">
         {pageKeys.map((pageKey, index) => {
+          const title = titles?.[pageKey] ?? pageKey;
+
           return (
             <motion.div
               key={pageKey}
@@ -101,13 +106,20 @@ const ImageSlider = ({ pageKeys }: ImageSliderProps) => {
                 <div className="self-center">
                   <ImageBlock
                     pageKey={pageKey}
-                    alt={pageKey}
+                    alt={title}
                     style={{ borderRadius: "0.8rem" }}
                     editable={true}
                   />
                 </div>
                 <h3 className="mt-2 mb-1 lg:mt-4 lg:mb-2 justify-self-start! font-sans text-[0.9rem] lg:text-[1.4rem]">
-                  {pageKey}
+                  <EditableTitle
+                    value={title}
+                    onSave={
+                      onSaveTitle
+                        ? (nextTitle) => onSaveTitle(pageKey, nextTitle)
+                        : undefined
+                    }
+                  />
                 </h3>
               </div>
             </motion.div>
@@ -137,7 +149,7 @@ const ImageSlider = ({ pageKeys }: ImageSliderProps) => {
           <button
             key={pageKey}
             aria-current={activeIndex === index}
-            aria-label={`Show ${pageKey}`}
+            aria-label={`Show ${titles?.[pageKey] ?? pageKey}`}
             className={`slider-dot${activeIndex === index ? " is-active" : ""}`}
             onClick={() => handleSelect(index)}
             type="button"
